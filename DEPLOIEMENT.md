@@ -241,10 +241,11 @@ Correctifs du 26 novembre 2026 (aucune migration ; clés de `.env` facultatives,
   `app/Console/Commands/Essai*.php` (nouveaux), `resources/views/usager/create.blade.php`, `resources/views/demande/test.blade.php`,
   `resources/views/layouts/frontend.blade.php`.
 
-### 3.1 Migrations attendues (5)
+### 3.1 Migrations attendues (6)
 
 | Migration | Effet |
 |---|---|
+| `2026_11_11_100000_add_synchro_tampon_le_aux_tables_en_ligne` | Colonne `synchro_tampon_le` (vide) et son index sur `usagers`, `demandes`, `piece_jointes` et `demande_dirigeants` : date de copie vers la base tampon, pour la future synchronisation optimisée. Ne modifie aucune donnée ; les procédures de synchronisation actuelles l'ignorent |
 | `2026_10_29_150000_create_journal_actions_table` | Journal des actions des agents, rempli avec l'historique des validations et des rejets (peut prendre un moment) |
 | `2026_10_29_170000_add_index_colonnes_liaison` | Index sur les colonnes de liaison (accélère les listes) |
 | `2026_10_31_090000_add_vu_promoteur_le_to_journal_actions` | Notifications « Nouveau » des promoteurs |
