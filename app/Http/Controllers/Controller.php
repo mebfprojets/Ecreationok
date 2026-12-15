@@ -131,6 +131,36 @@ class Controller extends BaseController
         ];
     }
 
+    /** Demandes de plusieurs promoteurs, les plus récentes d'abord, groupées par promoteur (une seule requête par page de tableau). */
+    protected function demandesParUsager($usagerIds)
+    {
+        return Demande::whereIn('usager_id', $usagerIds)
+            ->orderBy('created_at', 'desc')
+            ->get(['id', 'usager_id', 'organisation_code', 'commercial_name', 'denomination_social', 'etat', 'paye', 'created_at'])
+            ->groupBy('usager_id');
+    }
+
+    /**
+     * Colonne « Dernière demande » des listes « Comptes » et « Promoteurs » : lien vers la dernière demande que l'agent connecté
+     * peut ouvrir (même règle que autoriserAgentDemande). Celles d'un autre CEFORE sont signalées, sans nom ni lien.
+     */
+    protected function derniereDemandeHtml($demandes): string
+    {
+        $agent = Auth::user();
+        $siege = $this->estAgentSiege($agent);
+        $derniere = $demandes->first(fn ($d) => $siege || (string) $d->organisation_code === (string) $agent->organisation);
+        if (!$derniere) {
+            return '<span class="text-muted">'.($demandes->isEmpty() ? 'Aucune demande' : 'Dans un autre CEFORE').'</span>';
+        }
+        [$libelle, $couleur] = (int) $derniere->paye !== 1 ? ['Non payée', 'secondary']
+            : ([1 => ['Validée', 'success'], 2 => ['Rejetée', 'danger']][(int) $derniere->etat] ?? ['À valider', 'warning']);
+        $nom = trim((string) $derniere->commercial_name) ?: (trim((string) $derniere->denomination_social) ?: 'Demande sans nom');
+
+        return '<a href="'.e(route('detail.demande', $derniere->id)).'" class="fw-semibold text-decoration-none">'.e($nom).'</a>'
+            .' <span class="badge text-bg-'.$couleur.'">'.$libelle.'</span>'
+            .'<div class="small text-muted">du '.($derniere->created_at ? \Carbon\Carbon::parse($derniere->created_at)->format('d/m/Y') : '—').'</div>';
+    }
+
     /** Refus standard de l'espace agents (message flash puis retour à la page précédente). */
     protected function refuserAcces()
     {

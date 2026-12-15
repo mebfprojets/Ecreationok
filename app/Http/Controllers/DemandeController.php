@@ -17,6 +17,7 @@ use App\Models\Formalite;
 use App\Models\JournalAction;
 use App\Models\ActivitePromoteur;
 use App\Models\EnvoiMail;
+use App\Support\ClasseurExcel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1173,6 +1174,61 @@ public function laodpiecejointe(Request $request){
             if (!Auth::user()->can('lister.demande')) {
                 return $this->refuserAcces();
             }
+
+            return view('backend.adminlte.dashboard', $this->donneesTableauDeBord($request));
+        }
+
+        /** Tableau de bord au format Excel : mêmes chiffres, même période et mêmes limites de CEFORE que la page. */
+        public function exporter_tableau_de_bord(Request $request)
+        {
+            if (!Auth::user()->can('lister.demande')) {
+                return $this->refuserAcces();
+            }
+            $d = $this->donneesTableauDeBord($request);
+            $totaux = $d['totaux'];
+            $nomCefore = fn ($code) => $code === self::ORGANISATION_SIEGE ? 'Siège' : ($d['nomsCefore'][$code] ?? $code);
+            $part = fn ($valeur) => $totaux['total'] > 0 ? (int) round($valeur * 100 / $totaux['total']) : 0;
+            $note = $this->noteExport($d['periode']['libelle'], $d['siege'] ? 'Tous les CEFORE' : $nomCefore(Auth::user()->organisation));
+            $libelles = [
+                'total' => 'Total', 'physique' => 'Personnes physiques', 'morale' => 'Personnes morales', 'attente_paiement' => 'Attente de paiement',
+                'payees' => 'Payées', 'a_valider' => 'À valider', 'rejetees' => 'Rejetées', 'validees' => 'Validées',
+                'attente_rccm' => 'Attente RCCM', 'attente_partenaires' => 'Attente partenaires', 'traitees' => 'Traitées',
+            ];
+
+            return (new ClasseurExcel())
+                ->feuille('Synthèse', 'Tableau de bord : synthèse des demandes', $note, ['Indicateur', 'Demandes', 'Part du total (%)'],
+                    collect($libelles)->map(fn ($libelle, $cle) => [$libelle, $totaux[$cle], $part($totaux[$cle])]))
+                ->feuille('Par CEFORE', 'Situation par CEFORE', $note, array_merge(['CEFORE'], array_values($libelles)),
+                    $d['parCefore']->map(fn ($l) => array_merge([$nomCefore($l->organisation_code)],
+                        array_map(fn ($cle) => (int) $l->$cle, array_keys($libelles)))),
+                    array_merge(['Total'], array_map(fn ($cle) => $totaux[$cle], array_keys($libelles))))
+                ->feuille('Décisions par agent', 'Décisions par agent', $note,
+                    ['Nom', 'Prénom(s)', 'CEFORE', 'Validations', 'Rejets', 'Total', 'Rejets (%)', 'Dernière décision'],
+                    $d['statsAgents']->map(fn ($a) => [$a->nom, $a->prenom, $nomCefore($a->organisation), $a->validations, $a->rejets,
+                        $a->total, (int) $a->taux_rejet, $a->derniere_action]))
+                ->feuille('Dernières actions', 'Les 50 dernières actions des agents', $note,
+                    ['Date', 'Agent', 'CEFORE de l’agent', 'Action', 'N° de demande', 'Entreprise', 'Détail'],
+                    $d['actions']->map(fn ($a) => [
+                        $a->created_at,
+                        $a->agent ? trim($a->agent->prenom.' '.$a->agent->name) : 'Agent supprimé',
+                        $nomCefore($a->organisation),
+                        $a->libelle(),
+                        $a->demande ? (string) $a->demande->numero_demande : '',
+                        $a->demande ? ($a->demande->commercial_name ?: $a->demande->denomination_social) : '',
+                        (string) $a->detail,
+                    ]))
+                ->telecharger('tableau-de-bord_'.now()->format('Y-m-d_Hi').'.xlsx');
+        }
+
+        /** Deuxième ligne des feuilles exportées : période, CEFORE et moment de l'extraction. */
+        private function noteExport(string $periode, string $cefore): string
+        {
+            return $periode.' · '.$cefore.' · Extrait le '.now()->format('d/m/Y à H:i');
+        }
+
+        /** Données du tableau de bord (page et export Excel). */
+        private function donneesTableauDeBord(Request $request): array
+        {
             // Période choisie : s'applique à tous les blocs (demandes créées, décisions et actions des agents)
             $periode = $this->periodeTableau($request);
 
@@ -1200,8 +1256,8 @@ public function laodpiecejointe(Request $request){
 
             $statsAgents = $this->statistiquesAgents($periode);
 
-            return view('backend.adminlte.dashboard', array_merge($this->compteursDemandes($periode),
-                compact('actions', 'siege', 'parCefore', 'totaux', 'nomsCefore', 'statsAgents', 'periode')));
+            return array_merge($this->compteursDemandes($periode),
+                compact('actions', 'siege', 'parCefore', 'totaux', 'nomsCefore', 'statsAgents', 'periode'));
         }
 
         public function all(Request $request){
@@ -1936,6 +1992,34 @@ public function show_formalite_retour(Formalite $formalite){
             if (!Auth::user()->can('lister.demande')) {
                 return $this->refuserAcces();
             }
+
+            return view('backend.adminlte.statistique', $this->donneesStatistiques($request));
+        }
+
+        /** Statistiques au format Excel : mêmes chiffres et mêmes filtres que la page. */
+        public function exporter_statistique(Request $request)
+        {
+            if (!Auth::user()->can('lister.demande')) {
+                return $this->refuserAcces();
+            }
+            $d = $this->donneesStatistiques($request);
+            $nomCefore = fn ($code) => $code === self::ORGANISATION_SIEGE ? 'Siège' : ($d['nomsCefore'][$code] ?? $code);
+            $jour = fn ($date) => \Carbon\Carbon::parse($date)->format('d/m/Y');
+            $cles = array_keys($d['totaux']);
+
+            return (new ClasseurExcel())
+                ->feuille('Statistiques', 'Statistiques par CEFORE',
+                    $this->noteExport('Demandes créées du '.$jour($d['du']).' au '.$jour($d['au']),
+                        $d['ceforeChoisi'] ? $nomCefore($d['ceforeChoisi']) : 'Tous les CEFORE'),
+                    ['CEFORE', 'Demandes', 'Payées', 'Non payées', 'À valider', 'Validées', 'Rejetées', 'Montant encaissé (FCFA)'],
+                    $d['parCefore']->map(fn ($l) => array_merge([$nomCefore($l->organisation_code)], array_map(fn ($cle) => (int) $l->$cle, $cles))),
+                    array_merge(['Total'], array_map(fn ($cle) => (int) $d['totaux'][$cle], $cles)))
+                ->telecharger('statistiques_'.$d['du'].'_au_'.$d['au'].'.xlsx');
+        }
+
+        /** Données des statistiques (page et export Excel). */
+        private function donneesStatistiques(Request $request): array
+        {
             $request->validate([
                 'du' => 'nullable|date_format:Y-m-d',
                 'au' => 'nullable|date_format:Y-m-d|after_or_equal:du',
@@ -1947,8 +2031,8 @@ public function show_formalite_retour(Formalite $formalite){
             ]);
 
             $siege = $this->estAgentSiege(Auth::user());
-            $du = $request->input('du', now()->startOfYear()->format('Y-m-d'));
-            $au = $request->input('au', now()->format('Y-m-d'));
+            $du = $request->input('du') ?: now()->startOfYear()->format('Y-m-d');   // champ vidé : valeur par défaut
+            $au = $request->input('au') ?: now()->format('Y-m-d');
             $ceforeChoisi = $siege ? $request->input('cefore') : Auth::user()->organisation;
 
             $requete = Demande::query()->whereNotNull('etat')
@@ -1979,7 +2063,7 @@ public function show_formalite_retour(Formalite $formalite){
             $nomsCefore = DB::table('organisations')->pluck('Ville', 'CodeOrganisation');
             $cefores = $siege ? DB::table('organisations')->orderBy('Ville')->get(['CodeOrganisation', 'Ville']) : collect();
 
-            return view('backend.adminlte.statistique', compact('parCefore', 'totaux', 'nomsCefore', 'cefores', 'siege', 'du', 'au', 'ceforeChoisi'));
+            return compact('parCefore', 'totaux', 'nomsCefore', 'cefores', 'siege', 'du', 'au', 'ceforeChoisi');
         }
 
         public function reponse_paiement(Request $request){

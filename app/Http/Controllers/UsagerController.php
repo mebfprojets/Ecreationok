@@ -345,7 +345,10 @@ class UsagerController extends Controller
         return view('usager.adminliste', compact('periode'));
     }
 
-    /** Liste des promoteurs au format DataTables (traitement côté serveur), limitée au CEFORE de l'agent. */
+    /**
+     * Liste des promoteurs au format DataTables (traitement côté serveur) : toute la base, quel que soit le CEFORE de l'agent.
+     * Le contenu des demandes reste réservé à leur CEFORE (et au siège) : celles des autres CEFORE sont comptées, sans nom ni lien.
+     */
     public function promoteur_donnees(Request $request)
     {
         if (!Auth::user()->can('lister.demande')) {
@@ -353,13 +356,9 @@ class UsagerController extends Controller
         }
         $p = $this->parametresTableau($request, [0 => 'usagers.NomRaisonSociale', 1 => 'usagers.DateNaissance', 2 => 'usagers.CIN',
             3 => 'usagers.created_at', 4 => 'u.email'], 'usagers.created_at');
-        $siege = $this->estAgentSiege(Auth::user());
-        $organisation = Auth::user()->organisation;
 
         $base = $this->dansPeriode(Usager::query(), $this->periodeTableau($request), 'usagers.created_at')
-            ->leftJoin('users as u', 'u.id', '=', 'usagers.user_id')
-            ->when(!$siege, fn ($q) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('demandes as d')
-                ->whereColumn('d.usager_id', 'usagers.id')->where('d.organisation_code', $organisation)));
+            ->leftJoin('users as u', 'u.id', '=', 'usagers.user_id');
         $total = (clone $base)->count();
         if ($p['motif']) {
             $base->where(function ($q) use ($p) {
@@ -375,11 +374,7 @@ class UsagerController extends Controller
             ->get(['usagers.id', 'usagers.NomRaisonSociale', 'usagers.Prenom', 'usagers.DateNaissance', 'usagers.CIN', 'usagers.created_at', 'u.email as compte_email']);
 
         // Demandes des promoteurs de la page : une seule requête pour toutes les lignes
-        $demandes = \App\Models\Demande::whereIn('usager_id', $usagers->pluck('id'))
-            ->when(!$siege, fn ($q) => $q->where('organisation_code', $organisation))
-            ->orderBy('created_at', 'desc')
-            ->get(['id', 'usager_id', 'commercial_name', 'denomination_social', 'etat', 'paye', 'created_at'])
-            ->groupBy('usager_id');
+        $demandes = $this->demandesParUsager($usagers->pluck('id'));
 
         $date = function ($v, $format = 'd/m/Y') {
             if (!$v) { return '—'; }
@@ -387,23 +382,13 @@ class UsagerController extends Controller
         };
         $lignes = $usagers->map(function ($u) use ($demandes, $date) {
             $liste = $demandes->get($u->id, collect());
-            $derniere = $liste->first();
-            if ($derniere) {
-                [$libelle, $couleur] = (int) $derniere->paye !== 1 ? ['Non payée', 'secondary']
-                    : ([1 => ['Validée', 'success'], 2 => ['Rejetée', 'danger']][(int) $derniere->etat] ?? ['À valider', 'warning']);
-                $demandeHtml = '<a href="'.e(route('detail.demande', $derniere->id)).'" class="fw-semibold text-decoration-none">'
-                    .e($derniere->commercial_name ?: $derniere->denomination_social).'</a> <span class="badge text-bg-'.$couleur.'">'.$libelle.'</span>'
-                    .'<div class="small text-muted">du '.$date($derniere->created_at).'</div>';
-            } else {
-                $demandeHtml = '<span class="text-muted">Aucune demande</span>';
-            }
             return [
                 e(trim($u->NomRaisonSociale.' '.$u->Prenom)),
                 $date($u->DateNaissance),
                 $u->CIN ? e($u->CIN) : '—',
                 $date($u->created_at),
                 $u->compte_email ? e($u->compte_email) : '<span class="text-muted">Aucun compte</span>',
-                $demandeHtml,
+                $this->derniereDemandeHtml($liste),
                 $liste->count(),
             ];
         });

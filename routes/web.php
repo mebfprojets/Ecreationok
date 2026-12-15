@@ -130,11 +130,13 @@ Route::post('/backend/update/formalite', [DemandeController::class, 'update_form
 Route::get('/backend/show/formalite/{formalite}', [DemandeController::class, 'show_formalite_retour'])->name("show_formalite_retour");
 //Commente
 Route::get('/backend/statistique', [DemandeController::class, 'statistique'])->name("statistique");
+Route::get('/backend/statistique/excel', [DemandeController::class, 'exporter_statistique'])->name("statistique.excel");
 Route::get('/backend/liste/rejet', [DemandeController::class, 'liste_demande_rejet'])->name("list.rejet");
 Route::get('/backend/detail/{id}', [DemandeController::class,'detail_backend'])->name('detail.demande');
 // Validation / rejet : formulaire POST protégé par jeton CSRF (plus de simple lien)
 Route::post('/backend/valider/demande/{id}', [DemandeController::class, 'valider_demande'])->name("valider.demande");
 Route::get('/home', [DemandeController::class, 'index_admin'])->name("dashboard");
+Route::get('/home/excel', [DemandeController::class, 'exporter_tableau_de_bord'])->name("dashboard.excel");
 Route::get('/liste/filtre', [DemandeController::class, 'liste_filtre'])->name("liste.filtre");
 Route::get('/piecejointe/liste/{piecejointe}', [DemandeController::class, 'showpj'])->name("show.pj");
 Route::get('/piecejointe/edit/{piecejointe}', [DemandeController::class, 'editpj'])->name("edit.pj");

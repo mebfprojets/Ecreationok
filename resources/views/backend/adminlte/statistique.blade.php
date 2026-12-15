@@ -32,9 +32,11 @@
           </select>
         </div>
       @endif
-      <div class="col-sm-6 col-lg-3 d-flex gap-2">
+      <div class="col-12 col-lg-auto d-flex flex-wrap gap-2">
         <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-1" aria-hidden="true"></i>Afficher</button>
         <a href="{{ route('statistique') }}" class="btn btn-outline-secondary">Réinitialiser</a>
+        <a href="{{ route('statistique.excel', array_filter(['du' => $du, 'au' => $au, 'cefore' => $siege ? $ceforeChoisi : null])) }}" class="btn btn-outline-success"
+           title="Télécharger les statistiques affichées"><i class="fas fa-file-excel me-1" aria-hidden="true"></i>Exporter vers Excel</a>
       </div>
     </form>
     <div class="small text-muted mt-2">

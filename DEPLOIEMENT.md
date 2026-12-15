@@ -141,6 +141,9 @@ php artisan up
    rubrique « Activité du promoteur » avec ses onglets Parcours, Connexions et E-mails), plein écran d'une pièce (« Suivante », case « À corriger »),
    motif de correction après avoir coché d'autres pièces et rouvert la fenêtre, validation et rejet d'une demande de test (l'e-mail doit partir,
    sans identifiant de demande visible, et son bouton doit ouvrir la demande).
+   Avec le compte d'un agent de CEFORE (hors siège) : les listes « Comptes » et « Promoteurs » contiennent aussi des lignes sans aucune demande ;
+   dans « Comptes », le nom commercial de la colonne « Dernière demande » ouvre le détail de la demande.
+   Tableau de bord et « Statistiques » : « Exporter vers Excel » télécharge un fichier qui s'ouvre dans Excel sans message d'erreur, avec les mêmes totaux que la page.
 4. Journal des erreurs : `storage\logs\laravel.log` ne doit pas contenir de nouvelle erreur.
 
 ### 2.10 En cas de problème
@@ -240,6 +243,21 @@ Correctifs du 26 novembre 2026 (aucune migration ; clés de `.env` facultatives,
   `.env.example`, `app/Providers/AppServiceProvider.php`, `app/Support/StatistiquesAccueil.php` et `app/Support/DonneesEssai.php` (nouveaux),
   `app/Console/Commands/Essai*.php` (nouveaux), `resources/views/usager/create.blade.php`, `resources/views/demande/test.blade.php`,
   `resources/views/layouts/frontend.blade.php`.
+
+Correctifs du 15 décembre 2026 (aucune migration, aucune clé de `.env` à ajouter) :
+
+- Espace agents, menus « Comptes » et « Promoteurs » : tous les agents chargés des demandes voient les comptes et les promoteurs de **toute la base**,
+  quel que soit leur CEFORE. Auparavant, un agent hors siège ne voyait que ceux ayant une demande dans son CEFORE.
+- Menu « Comptes » : nouvelle colonne « Dernière demande », comme dans « Promoteurs » : nom commercial (lien vers le détail de la demande), état et date.
+- L'accès aux demandes ne change pas : dans les deux listes, la colonne « Demandes » les compte toutes, mais si elles relèvent toutes
+  d'un autre CEFORE, la colonne « Dernière demande » indique « Dans un autre CEFORE », sans nom ni lien.
+- Tableau de bord et « Statistiques » : bouton « Exporter vers Excel », qui télécharge un fichier `.xlsx` avec les chiffres de la page, pour la période
+  (et le CEFORE) affichés. Le tableau de bord donne quatre feuilles : « Synthèse », « Par CEFORE », « Décisions par agent », « Dernières actions » (les 50 dernières).
+  Un agent hors siège n'y trouve que son CEFORE, comme sur la page. Aucune dépendance à installer (extension `zip` de PHP, intégrée à PHP 8.1 pour Windows).
+- « Statistiques » : une date vidée dans le filtre reprend sa valeur par défaut (1er janvier ou aujourd'hui).
+- Fichiers concernés : `app/Http/Controllers/Controller.php`, `UserController.php`, `UsagerController.php`, `DemandeController.php`,
+  `app/Support/ClasseurExcel.php` (nouveau), `routes/web.php`, `resources/views/users/compte.blade.php`,
+  `resources/views/backend/adminlte/dashboard.blade.php` et `statistique.blade.php`.
 
 ### 3.1 Migrations attendues (6)
 

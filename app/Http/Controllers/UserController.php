@@ -77,20 +77,16 @@ class UserController extends Controller
         return view('users.compte', compact('periode'));
     }
 
-    /** Comptes des promoteurs au format DataTables (traitement côté serveur), limités au CEFORE de l'agent. */
+    /** Comptes des promoteurs au format DataTables (traitement côté serveur) : toute la base, quel que soit le CEFORE de l'agent. */
     public function compte_donnees(Request $request)
     {
         if (!Auth::user()->can('lister.demande')) {
             abort(403);
         }
         $p = $this->parametresTableau($request, [0 => 'users.name', 1 => 'users.email', 2 => 'users.created_at'], 'users.created_at');
-        $siege = $this->estAgentSiege(Auth::user());
-        $organisation = Auth::user()->organisation;
 
         $base = $this->dansPeriode(User::query(), $this->periodeTableau($request), 'users.created_at')->whereNull('users.isadmin')
-            ->leftJoin('usagers as us', 'us.user_id', '=', 'users.id')
-            ->when(!$siege, fn ($q) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('demandes as d')
-                ->whereColumn('d.usager_id', 'us.id')->where('d.organisation_code', $organisation)));
+            ->leftJoin('usagers as us', 'us.user_id', '=', 'users.id');
         $total = (clone $base)->count();
         if ($p['motif']) {
             $base->where(function ($q) use ($p) {
@@ -101,11 +97,12 @@ class UserController extends Controller
         }
         $filtre = (clone $base)->count();
 
-        $lignes = $base->orderBy($p['tri'], $p['sens'])->orderBy('users.id', 'desc')->skip($p['debut'])->take($p['longueur'])
+        $comptes = $base->orderBy($p['tri'], $p['sens'])->orderBy('users.id', 'desc')->skip($p['debut'])->take($p['longueur'])
             ->get(['users.id', 'users.name', 'users.prenom', 'users.email', 'users.created_at', 'users.email_verified_at',
-                'us.NomRaisonSociale', 'us.Prenom as us_prenom',
-                DB::raw('(SELECT COUNT(*) FROM demandes d2 WHERE d2.usager_id = us.id) AS nb_demandes')])
-            ->map(fn ($u) => [
+                'us.id as usager_id', 'us.NomRaisonSociale', 'us.Prenom as us_prenom']);
+        $demandes = $this->demandesParUsager($comptes->pluck('usager_id')->filter());
+
+        $lignes = $comptes->map(fn ($u) => [
                 e(trim($u->prenom.' '.$u->name)),
                 e($u->email).($u->email_verified_at ? ' <i class="fas fa-check-circle text-success" title="Adresse vérifiée" aria-hidden="true"></i>' : ''),
                 // Date et heure de création ; les comptes créés avant le correctif du 08/11/2026 n'ont que la date
@@ -114,7 +111,8 @@ class UserController extends Controller
                     ? ($u->created_at->format('H:i:s') === '00:00:00' ? $u->created_at->format('d/m/Y') : $u->created_at->format('d/m/Y à H:i'))
                     : '—',
                 $u->NomRaisonSociale ? e(trim($u->NomRaisonSociale.' '.$u->us_prenom)) : '<span class="text-muted">Aucun</span>',
-                (int) $u->nb_demandes,
+                $this->derniereDemandeHtml($demandes->get($u->usager_id, collect())),
+                $demandes->get($u->usager_id, collect())->count(),
             ]);
 
         return response()->json(['draw' => (int) $request->input('draw'), 'recordsTotal' => $total, 'recordsFiltered' => $filtre, 'data' => $lignes]);

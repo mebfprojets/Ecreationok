@@ -53,6 +53,10 @@
       <div class="col-12 col-sm-4 col-xl-auto">
         <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>Actualiser</button>
       </div>
+      <div class="col-12 col-sm-auto">
+        <a href="{{ route('dashboard.excel', array_filter(['du' => $periode['du'], 'au' => $periode['au']])) }}" class="btn btn-sm btn-outline-success w-100"
+           title="Télécharger tout le tableau de bord pour la période affichée"><i class="fas fa-file-excel me-1" aria-hidden="true"></i>Exporter vers Excel</a>
+      </div>
     </form>
     @if ($periode['erreur'])
       <div class="alert alert-warning py-2 mt-2 mb-0 small">{{ $periode['erreur'] }}</div>
