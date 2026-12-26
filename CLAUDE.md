@@ -61,6 +61,7 @@ Parcours complets (promoteur, conjoint, demande) : données d'essai, refusées e
 - `php artisan essai:compte [--fiche] [--conjoint]` : compte `essaiN@essai.test` déjà vérifié (mot de passe affiché) ;
 - `php artisan essai:voir` : ce qui a été enregistré (fiches, conjoints, demandes, montants, dirigeants, pièces) ;
 - `php artisan essai:supprimer` : retire comptes `@essai.test`, personnes dont le nom commence par `ESSAI`, leurs demandes, pièces, paiements, journaux et fichiers.
+- `php artisan essai:parcours` : déroule seul le parcours promoteur (compte, fiche, entreprise individuelle, société, IFU, paiement) par les vraies routes, puis annule tout. Étapes dans `app/Support/ParcoursEssai.php` ; Orange et Moov simulés (`PasserelleEssai` remplace `PasserellePaiement`). À lancer après toute modification de ce parcours.
 Aucun e-mail n'est envoyé aux adresses `@essai.test` : il est écrit dans `storage/logs` (`AppServiceProvider`). Règles dans `app/Support/DonneesEssai.php`.
 
 Le dossier `tests/` ne contient que les tests Jetstream d'origine, non maintenus.

@@ -18,6 +18,7 @@ use App\Models\JournalAction;
 use App\Models\ActivitePromoteur;
 use App\Models\EnvoiMail;
 use App\Support\ClasseurExcel;
+use App\Support\PasserellePaiement;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -2165,28 +2166,8 @@ public function show_formalite_retour(Formalite $formalite){
         //     'body' => $xmlRequest,
         // ]);
 
-         // Initialisation de cURL
-         set_time_limit(120);
-         $ch = curl_init();
-
-         // Configuration des options cURL
-         curl_setopt($ch, CURLOPT_URL, "https://apiom.orange.bf/"); // Remplacez par l'URL correcte
-         curl_setopt($ch, CURLOPT_POST, true);
-         curl_setopt($ch, CURLOPT_USERAGENT, $_SERVER['HTTP_USER_AGENT']);
-         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, FALSE);
-         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, FALSE);
-         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-         curl_setopt($ch, CURLOPT_FAILONERROR, TRUE);
-         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, TRUE);
-         curl_setopt($ch, CURLOPT_HTTPHEADER, [
-             'Content-Type: application/xml',
-             'Content-Length: ' . strlen($xmlRequest),
-         ]);
-         curl_setopt($ch, CURLOPT_POSTFIELDS, $xmlRequest);
- 
-         // Exécution de la requête
-         $response = curl_exec($ch);
-         curl_close($ch);
+         $envoi = app(PasserellePaiement::class)->orange($xmlRequest);
+         $response = $envoi['reponse'];
 
          // Chargement de la réponse XML
          $status = $this->find_between($response, "<status>", "</status>");
@@ -2201,9 +2182,7 @@ public function show_formalite_retour(Formalite $formalite){
          ]);
          //dd($response);
            // Gestion des erreurs cURL
-        if (curl_errno($ch)) {
-            $error = curl_error($ch);
-            curl_close($ch);
+        if ($envoi['errno']) {
             $paiements=Paiement::create([
                 'numero_demande'=>$demande->numero_command,
                 'statut'=>120,
@@ -2379,39 +2358,9 @@ public function show_formalite_retour(Formalite $formalite){
                 // ]
             ];
             //dd($data);
-            $curl = curl_init();
-            //$acces= base64_encode("MAISON:OjX8eJ9rlCC4"); //Acces de test
-            $acces = base64_encode(config('services.moov.utilisateur') . ':' . config('services.moov.mot_de_passe')); //Acces de Prod
-            $url_prod="https://196.28.245.227/tlcfzc_gw_prod/mbs-gateway/gateway/3pp/transaction/process";
-            $url_test="https://196.28.245.227/tlcfzc_gw/api/gateway/3pp/transaction/process";
-
-            //https://196.28.245.227/tlcfzc_gw_prod/mbs-gateway/gateway/3pp/transaction/process
-            //https://196.28.245.227/tlcfzc_gw/api/gateway/3pp/transaction/process
-            curl_setopt_array($curl, [
-                CURLOPT_URL            => config('services.moov.url'),
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING       => "UTF-8",
-                CURLOPT_MAXREDIRS      => 10,
-                CURLOPT_TIMEOUT        => 30,
-                CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_1_1,
-                CURLOPT_SSL_VERIFYHOST => false,
-                CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_CUSTOMREQUEST  => "POST",
-                CURLOPT_POSTFIELDS     => json_encode($data),
-                CURLOPT_HTTPHEADER     => [
-                    "Authorization: Basic ".$acces, // À remplacer par vos credentials
-                    "Content-Type: application/json",
-                    "Accept: */*",
-                   //"command-id: mror-transaction-ussd" //pour le mode validation par le promoteur
-                   //"command-id: process-check-subscriber" //pour checker les infos du promoteur
-                   "command-id: process-create-mror-otp" //pour la génération d'OTP par moov
-                ],
-            ]);
-            $response = curl_exec($curl);
-            $err = curl_error($curl);
-            $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-            
-            curl_close($curl);
+            $envoi = app(PasserellePaiement::class)->moov($data, 'process-create-mror-otp'); // génération de l'OTP par Moov
+            $response = $envoi['reponse'];
+            $err = $envoi['erreur'];
             // Gestion des erreurs
             //dd($response);
             if ($err) {
@@ -2735,32 +2684,7 @@ public function show_formalite_retour(Formalite $formalite){
                     ]
                 ];
 
-                $curl = curl_init();
-                $acces = base64_encode(config('services.moov.utilisateur') . ':' . config('services.moov.mot_de_passe'));
-                curl_setopt_array($curl, [
-                    CURLOPT_URL            => config('services.moov.url'),
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_ENCODING       => "UTF-8",
-                    CURLOPT_MAXREDIRS      => 10,
-                    CURLOPT_TIMEOUT        => 30,
-                    CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_1_1,
-                    CURLOPT_SSL_VERIFYHOST => false,
-                    CURLOPT_SSL_VERIFYPEER => false,
-                    CURLOPT_CUSTOMREQUEST  => "POST",
-                    CURLOPT_POSTFIELDS     => json_encode($data),
-                    CURLOPT_HTTPHEADER     => [
-                        "Authorization: Basic ".$acces, // À remplacer par vos credentials
-                        "Content-Type: application/json",
-                       //"command-id: mror-transaction-ussd" //pour le mode validation par le promoteur
-                       //"command-id: process-check-subscriber" //pour checker les infos du promoteur
-                       "command-id: process-commit-otppay" //pour checker l'OTP
-                    ],
-                ]);
-                $response = curl_exec($curl);
-                $err = curl_error($curl);
-                $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-                
-                curl_close($curl);
+                $response = app(PasserellePaiement::class)->moov($data, 'process-commit-otppay')['reponse']; // contrôle du code OTP
                 //dd($response);
                 if($response){
                     //dd($response);
