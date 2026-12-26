@@ -51,4 +51,12 @@ return [
         'api_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('FNRCCM_API_IPS', ''))))),
     ],
 
+    // API de paiement Moov Money. Lue ici, et non par env() dans le contrôleur : après « php artisan config:cache »,
+    // env() renvoie null hors des fichiers de config et tout paiement Moov échouait.
+    'moov' => [
+        'url' => env('URL_API_MOOV'),
+        'utilisateur' => env('USER_API_MOOV'),
+        'mot_de_passe' => env('MDP_API_MOOV'),
+    ],
+
 ];

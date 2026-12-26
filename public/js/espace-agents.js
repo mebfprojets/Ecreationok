@@ -219,7 +219,16 @@
                 initialiserTableau(this, {
                     serverSide: true,
                     processing: true,
-                    ajax: { url: $(this).data('ajax-url'), error: function (xhr) { alert(messageErreurAjax(xhr)); } },
+                    ajax: {
+                        url: $(this).data('ajax-url'),
+                        // Seulement ce que lit le serveur (parametresTableau) : sans la description des colonnes, inutilisée, qui
+                        // porte l'adresse à plus de 1 800 caractères. Le proxy de production refuse (403) au-delà d'environ 330.
+                        data: function (d) {
+                            return { draw: d.draw, start: d.start, length: d.length, search: { value: d.search.value },
+                                order: d.order.slice(0, 1).map(function (t) { return { column: t.column, dir: t.dir }; }) };
+                        },
+                        error: function (xhr) { alert(messageErreurAjax(xhr)); }
+                    },
                     searchDelay: 500,
                     pageLength: 25,
                     lengthMenu: [10, 25, 50, 100],

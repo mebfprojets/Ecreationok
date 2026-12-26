@@ -2381,14 +2381,14 @@ public function show_formalite_retour(Formalite $formalite){
             //dd($data);
             $curl = curl_init();
             //$acces= base64_encode("MAISON:OjX8eJ9rlCC4"); //Acces de test
-            $acces = base64_encode(env('USER_API_MOOV') . ':' . env('MDP_API_MOOV')); //Acces de Prod
+            $acces = base64_encode(config('services.moov.utilisateur') . ':' . config('services.moov.mot_de_passe')); //Acces de Prod
             $url_prod="https://196.28.245.227/tlcfzc_gw_prod/mbs-gateway/gateway/3pp/transaction/process";
             $url_test="https://196.28.245.227/tlcfzc_gw/api/gateway/3pp/transaction/process";
 
             //https://196.28.245.227/tlcfzc_gw_prod/mbs-gateway/gateway/3pp/transaction/process
             //https://196.28.245.227/tlcfzc_gw/api/gateway/3pp/transaction/process
             curl_setopt_array($curl, [
-                CURLOPT_URL            => env('URL_API_MOOV'),
+                CURLOPT_URL            => config('services.moov.url'),
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_ENCODING       => "UTF-8",
                 CURLOPT_MAXREDIRS      => 10,
@@ -2736,9 +2736,9 @@ public function show_formalite_retour(Formalite $formalite){
                 ];
 
                 $curl = curl_init();
-                $acces = base64_encode(env('USER_API_MOOV') . ':' . env('MDP_API_MOOV'));
+                $acces = base64_encode(config('services.moov.utilisateur') . ':' . config('services.moov.mot_de_passe'));
                 curl_setopt_array($curl, [
-                    CURLOPT_URL            => env('URL_API_MOOV'),
+                    CURLOPT_URL            => config('services.moov.url'),
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_ENCODING       => "UTF-8",
                     CURLOPT_MAXREDIRS      => 10,
