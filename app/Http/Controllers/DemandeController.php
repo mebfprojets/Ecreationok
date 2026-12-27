@@ -130,7 +130,7 @@ class DemandeController extends Controller
             'commune_entreprise' => 'required',
             'secteur_entreprise' => 'required',
             'activite_principale' => 'required',
-            'signed' => ['required', 'string', 'regex:/^data:image\/(png|jpe?g);base64,/'],
+            'signed' => ['required', 'string', 'regex:#^(data:image/(png|jpe?g);base64,)?[A-Za-z0-9+/]#'],
             'superficie' => 'nullable|integer|min:0|max:999999999',
         ], [
             'superficie.integer' => 'La superficie doit être un nombre entier de m², sans virgule ni point.',
@@ -1730,19 +1730,21 @@ public function show_formalite_retour(Formalite $formalite){
     }
 
     /**
-     * Enregistre une signature dessinée (data URL PNG ou JPEG) dans storage/app/public/files/{usager}/,
+     * Enregistre une signature dessinée (image PNG ou JPEG en base64) dans storage/app/public/files/{usager}/,
      * sous le nom signature.png (une signature par promoteur : la dernière remplace la précédente).
      * Lève DemandeRefuseeException si l'image n'est pas valide.
+     * Le préfixe « data:image/png;base64, » est facultatif : le proxy de creerentreprise.me.bf refuse (403) tout formulaire
+     * dont un champ contient « image/png », les pages le retirent donc avant l'envoi.
      * L'extension ne vient jamais du navigateur (sinon « data:image/php;base64,... » créerait un fichier .php).
      * $usager : modèle Usager ou ligne brute de DB::table('usagers') (store() passe une ligne brute) ; seul l'id est utilisé.
      */
     private function enregistrerSignature(?string $dataUrl, object $usager): array
     {
         $refus = 'La signature n’a pas été reçue correctement. Signez à nouveau dans le cadre prévu, puis réessayez.';
-        if (!preg_match('#^data:image/(png|jpe?g);base64,([A-Za-z0-9+/=\s]+)$#', (string) $dataUrl, $morceaux)) {
+        if (!preg_match('#^(?:data:image/(?:png|jpe?g);base64,)?([A-Za-z0-9+/=\s]+)$#', (string) $dataUrl, $morceaux)) {
             throw new DemandeRefuseeException($refus);
         }
-        $binaire = base64_decode($morceaux[2], true);
+        $binaire = base64_decode($morceaux[1], true);
         $infosImage = $binaire === false ? false : @getimagesizefromstring($binaire);
         if (!$infosImage || !in_array($infosImage[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true)) {
             throw new DemandeRefuseeException($refus);

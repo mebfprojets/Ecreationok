@@ -212,6 +212,8 @@ class ParcoursEssai
         $donnees = $this->saisieDemande('P1', $nom, $lieu);
         $this->post('/store/demande', ['signed' => ''] + $donnees);
         $this->verifier('Sans signature : la demande est refusée', $this->erreurSaisie('signed') !== null && !Demande::where('commercial_name', $nom)->exists());
+        $this->post('/store/demande', ['signed' => base64_encode('<?php echo 1;')] + $donnees);
+        $this->verifier('Signature qui n\'est pas une image : la demande est refusée', $this->flash('error') !== null && !Demande::where('commercial_name', $nom)->exists());
         $this->post('/store/demande', ['superficie' => '100,5'] + $donnees);
         $this->verifier('Superficie avec une virgule : la demande est refusée', $this->erreurSaisie('superficie') !== null && !Demande::where('commercial_name', $nom)->exists());
 
@@ -253,7 +255,9 @@ class ParcoursEssai
 
         foreach ([0 => 'sans CPC', 1 => 'avec CPC'] as $cpc => $cas) {
             $nom = $this->nomEntreprise('SARL '.$cpc);
-            $reponse = $this->post('/store/demande', $personnes + ($cpc ? ['ccp_es' => 'on'] : []) + $this->saisieDemande('M1', $nom, $lieu));
+            // Une page ouverte avant la mise à jour envoie encore l'ancienne forme de la signature : elle doit rester acceptée
+            $ancienne = $cpc ? ['signed' => 'data:image/png;base64,'.self::PNG] : [];
+            $reponse = $this->post('/store/demande', $ancienne + $personnes + ($cpc ? ['ccp_es' => 'on'] : []) + $this->saisieDemande('M1', $nom, $lieu));
             $demande = Demande::where('commercial_name', $nom)->first();
             $this->exiger('Société '.$cas.' : la demande est enregistrée', $reponse->getStatusCode() === 200 && $demande, $this->raison($reponse));
             $tarif = $this->tarif('M1', $cpc);
@@ -436,7 +440,7 @@ class ParcoursEssai
             'region_entreprise' => $lieu->region, 'province_entreprise' => $lieu->province, 'commune_entreprise' => $lieu->commune, 'arrondissement_entreprise' => $lieu->arrondissement, 'secteur_entreprise' => $lieu->secteur,
             'mobile_1' => '00000000', 'adresse' => 'ADRESSE D\'ESSAI', 'email' => $this->email, 'boite_postale' => 'NP',
             'lot' => '1', 'section' => 'A', 'parcelle' => '1', 'type_terrain' => '0', 'usage' => DB::table('usage_terrains')->min('Code'), 'superficie' => '100',
-            'signed' => 'data:image/png;base64,'.self::PNG,
+            'signed' => self::PNG, // sans « data:image/png;base64, », comme les pages l'envoient (refusé par le proxy du site)
         ];
     }
 

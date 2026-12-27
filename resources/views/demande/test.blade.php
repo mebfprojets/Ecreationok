@@ -562,6 +562,12 @@ function piecesEtape1Completes(form, pieces) {
     alerte[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
     return false;
 }
+
+// Le proxy du site refuse (403) un formulaire dont un champ contient « image/png » : seule l'image encodée est envoyée.
+function retirerPrefixeSignature(id) {
+    var champ = document.getElementById(id);
+    champ.value = champ.value.replace(/^data:image\/[a-z]+;base64,/, '');
+}
 </script>
 <script nonce="{{ $cspNonce ?? '' }}">
 $( document ).ready(function() {
@@ -602,6 +608,7 @@ form.children("div").steps({
     },
     onFinished: function (event, currentIndex)
     {        
+        retirerPrefixeSignature('signature_pp');
         document.getElementById("physique").submit();              
         
     }
@@ -648,6 +655,7 @@ form.children("div").steps({
     onFinished: function (event, currentIndex)
     {        
         
+        retirerPrefixeSignature('signature_pm');
         document.getElementById("morale").submit();              
         
     }

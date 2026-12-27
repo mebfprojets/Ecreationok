@@ -370,6 +370,11 @@ passer temporairement `CSP_MODE=report`, puis `php artisan config:cache`, et sig
 - Les en-têtes de sécurité (HSTS, X-Frame-Options, nosniff, version masquée) restent configurés dans Apache :
   ne pas les retirer de `httpd.conf`.
 
+- **Erreur 403 « nginx » sans trace dans le log Laravel** : c'est le proxy placé devant le serveur qui refuse la requête, pas l'application.
+  Constaté en décembre 2026 : il refuse les adresses trop longues et tout formulaire dont un champ contient `image/png`.
+  La signature est donc envoyée sans son préfixe `data:image/png;base64,` (l'ancienne forme reste acceptée). Après ce déploiement :
+  `php artisan view:cache`. Aucune migration ni clé `.env`.
+
 ### 3.4 Hors de ce déploiement
 
 - Pare-feu : ports 21, 22, 135, 139, 445, 1433, 3306 et 5985 encore ouverts sur Internet au 27/10/2026 (ANSSI Vul-003).

@@ -41,6 +41,8 @@
             $etat.text('Signez dans le cadre avant d’enregistrer.');
             return;
         }
+        // Le proxy du site refuse (403) un formulaire dont un champ contient « image/png » : seule l'image encodée est envoyée.
+        $champ.val($champ.val().replace(/^data:image\/[a-z]+;base64,/, ''));
         $enregistrer.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Enregistrement…');
     });
 })(jQuery);
