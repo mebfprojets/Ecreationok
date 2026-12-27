@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Log;
+
 /**
  * Envoi des requêtes de paiement à Orange Money et Moov Money.
  *
@@ -35,6 +37,9 @@ class PasserellePaiement
 
         $reponse = curl_exec($ch);
         $errno = curl_errno($ch);
+        if ($errno) {
+            Log::error('Paiement Orange, service injoignable : cURL '.$errno.' '.curl_error($ch));
+        }
         curl_close($ch);
 
         return ['reponse' => $reponse, 'errno' => $errno];
@@ -71,6 +76,9 @@ class PasserellePaiement
 
         $reponse = curl_exec($ch);
         $erreur = curl_error($ch);
+        if ($erreur) {
+            Log::error('Paiement Moov ('.$commande.'), service injoignable : cURL '.curl_errno($ch).' '.$erreur);
+        }
         curl_close($ch);
 
         return ['reponse' => $reponse, 'erreur' => $erreur];

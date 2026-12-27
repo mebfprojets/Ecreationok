@@ -336,6 +336,10 @@ class ParcoursEssai
         $this->verifier('Le montant demandé à Orange est celui de la demande, pas celui du formulaire', str_contains($xml, '<amount>'.(int) $demande->montant_total.'</amount>'));
         $this->post('/paiement/orange/index', ['id' => $demande->id]);
         $this->verifier('Demande déjà payée : la page de paiement ne s\'ouvre plus', str_contains((string) $this->flash('message'), 'déjà payée'));
+        $reponse = $this->get('/facture/demande/'.$demande->id);
+        $pdf = (string) $reponse->getContent();
+        $pages = preg_match_all('#/Type /Page\b#', $pdf);
+        $this->verifier('La facture se télécharge, sur une seule page', $reponse->getStatusCode() === 200 && str_starts_with($pdf, '%PDF') && $pages === 1, $pages.' page(s), '.$this->raison($reponse));
 
         $autre = $this->demandeDUnAutre();
         $this->passerelle->preparerOrange('200');
