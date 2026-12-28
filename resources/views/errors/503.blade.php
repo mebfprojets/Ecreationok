@@ -14,7 +14,7 @@ Plateforme temporairement indisponible
 @endsection
 
 @section('message')
-La plateforme est indisponible <strong>du 23 au 28 décembre 2026 inclus</strong>, pour travaux de modernisation. Les usagers pourront continuer à accomplir leurs formalités auprès des guichets physiques des CEFORE, aux jours et heures habituels d’ouverture.
+La plateforme est indisponible <strong>du 29 décembre 2026 au 03 janvier 2027 inclus</strong>, pour travaux de modernisation. Les usagers pourront continuer à accomplir leurs formalités auprès des guichets physiques des CEFORE, aux jours et heures habituels d’ouverture.
 @endsection
 
 {{-- Aucun bouton : toutes les pages du site sont fermées pendant la maintenance. --}}
