@@ -78,9 +78,34 @@ class PasserellePaiement
         $erreur = curl_error($ch);
         if ($erreur) {
             Log::error('Paiement Moov ('.$commande.'), service injoignable : cURL '.curl_errno($ch).' '.$erreur);
+        } else {
+            $refus = self::refusMoov($reponse, (int) curl_getinfo($ch, CURLINFO_HTTP_CODE));
+            if ($refus !== null) {
+                Log::error('Paiement Moov ('.$commande.'), '.$refus);
+            }
         }
         curl_close($ch);
 
         return ['reponse' => $reponse, 'erreur' => $erreur];
+    }
+
+    /**
+     * Raison du refus à écrire dans le log, ou null si Moov a accepté (statut 0). Le client ne voit qu'un message
+     * général : sans cette trace, rien n'indique pourquoi Moov a refusé. Les numéros de téléphone sont masqués.
+     */
+    public static function refusMoov($reponse, int $codeHttp): ?string
+    {
+        $donnees = json_decode((string) $reponse, true);
+        if (!is_array($donnees) || !isset($donnees['status'])) {
+            return 'réponse inattendue : HTTP '.$codeHttp.', '.strlen((string) $reponse).' octets, sans statut';
+        }
+        if ((string) $donnees['status'] === '0') {
+            return null;
+        }
+        $message = $donnees['message'] ?? '';
+        $message = is_string($message) ? $message : json_encode($message);
+
+        return 'refusé par Moov : HTTP '.$codeHttp.', statut '.json_encode($donnees['status']).', message : '
+            .mb_substr(preg_replace('/\d{8,}/', '********', $message), 0, 300);
     }
 }
